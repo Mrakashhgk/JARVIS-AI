@@ -10,8 +10,8 @@ from pydantic import BaseModel, Field
 app = FastAPI(title="JARVIS AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-6")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 SYSTEM_INSTRUCTIONS = """You are JARVIS, a helpful personal AI assistant.
 Reply naturally in the language the user uses, especially Hindi or English.
@@ -35,8 +35,8 @@ async def health():
 
 @app.post("/api/chat")
 async def chat(body: ChatRequest):
-    if not OPENAI_API_KEY:
-        raise HTTPException(status_code=503, detail="Server setup incomplete: OPENAI_API_KEY is not configured.")
+    if not GROQ_API_KEY:
+        raise HTTPException(status_code=503, detail="Server setup incomplete: GROQ_API_KEY is not configured.")
 
     input_items = []
     for item in body.history[-20:]:
@@ -46,17 +46,17 @@ async def chat(body: ChatRequest):
     input_items.append({"role": "user", "content": body.message})
 
     payload = {
-        "model": OPENAI_MODEL,
+        "model": GROQ_MODEL,
         "instructions": SYSTEM_INSTRUCTIONS,
         "input": input_items,
     }
-    headers = {"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"}
+    headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
 
     try:
         async with httpx.AsyncClient(timeout=60) as client:
-            response = await client.post("https://api.openai.com/v1/responses", headers=headers, json=payload)
+            response = await client.post("https://api.groq.com/openai/v1/responses", headers=headers, json=payload)
         if response.status_code >= 400:
-            raise HTTPException(status_code=502, detail="AI provider error. Check the server configuration and API account.")
+            raise HTTPException(status_code=502, detail="Groq provider error. Check the server configuration, model name, and free-tier limits.")
         data = response.json()
         parts = []
         for item in data.get("output", []):
